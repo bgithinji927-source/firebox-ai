@@ -81,7 +81,7 @@ def _valid_session(token: str | None, username: str, password: str) -> bool:
 async def protect_workspace(request, call_next):
     """Protect workspace data with a signed browser session, without Basic Auth challenges."""
     public_paths = {
-        "/", "/chat", "/chat/", "/index.html", "/chat.html",
+        "/", "/chat", "/chat/", "/index.html", "/chat.html", "/signed-out", "/signed-out.html",
         "/app.js", "/chat.js", "/styles.css", "/chat.css",
         "/firebox-ai-icon.svg", "/manus-routes.json", "/public/firebox-ai-icon.svg", "/public/manus-routes.json",
         "/api/health", "/api/auth/login", "/api/auth/session", "/api/auth/logout",
@@ -652,6 +652,8 @@ def frontend(path: str = ""):
     clean_path = path.strip("/")
     if not clean_path:
         return FileResponse(ROOT / "index.html")
+    if clean_path in {"signed-out", "signed-out.html"}:
+        return FileResponse(ROOT / "signed-out.html")
     if clean_path in PUBLIC_FILES:
         return FileResponse(ROOT / clean_path)
     if clean_path.startswith("public/") and clean_path.removeprefix("public/") in {"firebox-ai-icon.svg", "manus-routes.json"}:

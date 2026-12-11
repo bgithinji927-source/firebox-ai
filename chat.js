@@ -322,7 +322,7 @@ const logoutChat = $('#logoutChat');
 async function showSignIn() { authOverlay.hidden = false; authUsername.focus(); }
 async function signOut() {
   try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }); }
-  finally { authPassword.value = ''; authError.hidden = true; await showSignIn(); }
+  finally { window.location.replace('/signed-out'); }
 }
 logoutChat.addEventListener('click', () => void signOut());
 async function checkAuth() {

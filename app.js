@@ -432,11 +432,7 @@ async function signOut() {
     await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
   } finally {
     state.abortController?.abort();
-    dom.authPassword.value = '';
-    dom.authError.hidden = true;
-    dom.authOverlay.hidden = false;
-    document.body.classList.add('auth-open');
-    dom.authUsername.focus();
+    window.location.replace('/signed-out');
   }
 }
 
