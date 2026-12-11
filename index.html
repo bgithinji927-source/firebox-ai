@@ -210,6 +210,22 @@
       </main>
     </div>
 
+    <div class="auth-overlay" id="authOverlay" hidden>
+      <section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="authTitle" aria-describedby="authDescription">
+        <img class="auth-brand-icon" src="/firebox-ai-icon.svg" alt="" />
+        <p class="eyebrow">PRIVATE WORKSPACE</p>
+        <h2 id="authTitle">Sign in to FIREBOX AI</h2>
+        <p id="authDescription" class="auth-description">Use the workspace credentials provided by your administrator.</p>
+        <form id="authForm" autocomplete="on">
+          <label for="authUsername">Username</label>
+          <input id="authUsername" name="username" autocomplete="username" required />
+          <label for="authPassword">Password</label>
+          <input id="authPassword" name="password" type="password" autocomplete="current-password" required />
+          <p class="auth-error" id="authError" role="alert" hidden></p>
+          <button class="auth-submit" id="authSubmit" type="submit">Sign in</button>
+        </form>
+      </section>
+    </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/app.js" defer></script>
   </body>

@@ -16,7 +16,7 @@ from uuid import uuid4
 import httpx
 from bson import ObjectId
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -54,25 +54,82 @@ origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "http://localhost:
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allow_headers=["Content-Type"])
 
 
+SESSION_COOKIE = "firebox_session"
+SESSION_TTL_SECONDS = 60 * 60 * 24 * 7
+
+
+def _session_signature(username: str, expires_at: int, password: str) -> str:
+    message = f"{username}:{expires_at}".encode("utf-8")
+    return hmac.new(password.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def _valid_session(token: str | None, username: str, password: str) -> bool:
+    if not token:
+        return False
+    try:
+        expires_text, supplied_signature = token.split(".", 1)
+        expires_at = int(expires_text)
+    except (ValueError, TypeError):
+        return False
+    if expires_at < int(datetime.now(timezone.utc).timestamp()):
+        return False
+    expected_signature = _session_signature(username, expires_at, password)
+    return hmac.compare_digest(supplied_signature, expected_signature)
+
+
 @app.middleware("http")
 async def protect_workspace(request, call_next):
-    """Keep single-owner data private until a full identity system is added."""
-    if request.url.path == "/api/health" or request.method == "OPTIONS":
+    """Protect workspace data with a signed browser session, without Basic Auth challenges."""
+    public_paths = {
+        "/", "/chat", "/chat/", "/index.html", "/chat.html",
+        "/app.js", "/chat.js", "/styles.css", "/chat.css",
+        "/firebox-ai-icon.svg", "/manus-routes.json", "/public/firebox-ai-icon.svg", "/public/manus-routes.json",
+        "/api/health", "/api/auth/login", "/api/auth/session", "/api/auth/logout",
+    }
+    if request.url.path in public_paths or request.method == "OPTIONS":
         return await call_next(request)
     expected_user = os.getenv("APP_USERNAME", "").strip()
     expected_password = os.getenv("APP_PASSWORD", "")
     if not expected_user or not expected_password:
         return JSONResponse(status_code=503, content={"detail": "Workspace access is disabled until APP_USERNAME and APP_PASSWORD are configured on the server."})
-    auth = request.headers.get("authorization", "")
-    scheme, _, encoded = auth.partition(" ")
-    try:
-        decoded = base64.b64decode(encoded, validate=True).decode("utf-8") if scheme.lower() == "basic" else ""
-    except (ValueError, UnicodeDecodeError):
-        decoded = ""
-    supplied_user, separator, supplied_password = decoded.partition(":")
-    if not separator or not (hmac.compare_digest(supplied_user, expected_user) and hmac.compare_digest(supplied_password, expected_password)):
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers={"WWW-Authenticate": 'Basic realm="FIREBOX AI", charset="UTF-8"'})
+    if not _valid_session(request.cookies.get(SESSION_COOKIE), expected_user, expected_password):
+        return JSONResponse(status_code=401, content={"detail": "Please sign in to FIREBOX AI."})
     return await call_next(request)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=1, max_length=1000)
+
+
+@app.post("/api/auth/login")
+def login(credentials: LoginRequest, request: Request):
+    expected_user = os.getenv("APP_USERNAME", "").strip()
+    expected_password = os.getenv("APP_PASSWORD", "")
+    if not expected_user or not expected_password:
+        raise HTTPException(status_code=503, detail="Workspace access is not configured.")
+    if not (hmac.compare_digest(credentials.username, expected_user) and hmac.compare_digest(credentials.password, expected_password)):
+        raise HTTPException(status_code=401, detail="Incorrect username or password.")
+    expires_at = int(datetime.now(timezone.utc).timestamp()) + SESSION_TTL_SECONDS
+    token = f"{expires_at}.{_session_signature(expected_user, expires_at, expected_password)}"
+    response = JSONResponse({"authenticated": True, "username": expected_user})
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS, httponly=True, secure=request.url.scheme == "https", samesite="strict", path="/")
+    return response
+
+
+@app.get("/api/auth/session")
+def auth_session(request: Request):
+    expected_user = os.getenv("APP_USERNAME", "").strip()
+    expected_password = os.getenv("APP_PASSWORD", "")
+    authenticated = bool(expected_user and expected_password and _valid_session(request.cookies.get(SESSION_COOKIE), expected_user, expected_password))
+    return {"authenticated": authenticated, "username": expected_user if authenticated else None}
+
+
+@app.post("/api/auth/logout")
+def logout():
+    response = JSONResponse({"authenticated": False})
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+    return response
 
 
 @app.exception_handler(PyMongoError)

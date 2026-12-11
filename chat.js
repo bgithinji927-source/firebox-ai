@@ -11,6 +11,7 @@ const toast = $('#toast');
 
 const api = async (path, options = {}) => {
   const response = await fetch(`/api${path}`, {
+    credentials: 'same-origin',
     ...options,
     headers: { Accept: 'application/json', ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(options.headers || {}) },
   });
@@ -309,3 +310,30 @@ messages.addEventListener('click', async (event) => {
   }
   if (regenerate) void submit(regenerate.closest('.message')?.dataset.prompt || state.lastPrompt);
 });
+
+
+const authOverlay = $('#authOverlay');
+const authForm = $('#authForm');
+const authUsername = $('#authUsername');
+const authPassword = $('#authPassword');
+const authError = $('#authError');
+const authSubmit = $('#authSubmit');
+async function showSignIn() { authOverlay.hidden = false; authUsername.focus(); }
+async function checkAuth() {
+  try {
+    const response = await fetch('/api/auth/session', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const session = await response.json().catch(() => ({}));
+    if (!session.authenticated) await showSignIn();
+  } catch { await showSignIn(); }
+}
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault(); authError.hidden = true; authSubmit.disabled = true; authSubmit.textContent = 'Signing in…';
+  try {
+    const response = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ username: authUsername.value.trim(), password: authPassword.value }) });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.detail || 'Sign-in failed. Please try again.');
+    authPassword.value = ''; authOverlay.hidden = true;
+  } catch (error) { authError.textContent = error.message || 'Could not reach FIREBOX AI.'; authError.hidden = false; }
+  finally { authSubmit.disabled = false; authSubmit.textContent = 'Sign in'; }
+});
+void checkAuth();

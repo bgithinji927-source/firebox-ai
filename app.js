@@ -58,6 +58,12 @@ function cacheDom() {
   dom.trainingGuideButton = document.querySelector('#trainingGuideButton');
   dom.knowledgeDocumentList = document.querySelector('#knowledgeDocumentList');
   dom.toast = document.querySelector('#toast');
+  dom.authOverlay = document.querySelector('#authOverlay');
+  dom.authForm = document.querySelector('#authForm');
+  dom.authUsername = document.querySelector('#authUsername');
+  dom.authPassword = document.querySelector('#authPassword');
+  dom.authError = document.querySelector('#authError');
+  dom.authSubmit = document.querySelector('#authSubmit');
 }
 
 function escapeHtml(value) {
@@ -72,6 +78,7 @@ class ApiError extends Error {
 
 async function api(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    credentials: 'same-origin',
     ...options,
     headers: { Accept: 'application/json', ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(options.headers || {}) },
   });
@@ -419,6 +426,51 @@ async function saveSettings(patch) {
   } catch (error) { showToast(`Settings were not saved: ${error.message}`); }
 }
 
+async function showSignIn() {
+  dom.authOverlay.hidden = false;
+  document.body.classList.add('auth-open');
+  dom.authUsername.focus();
+}
+
+async function checkAuthAndStart() {
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/session`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    const session = await response.json().catch(() => ({}));
+    if (!session.authenticated) return showSignIn();
+    dom.authOverlay.hidden = true;
+    document.body.classList.remove('auth-open');
+    await syncBackendStatus();
+  } catch {
+    await showSignIn();
+  }
+}
+
+async function submitSignIn(event) {
+  event.preventDefault();
+  dom.authError.hidden = true;
+  dom.authSubmit.disabled = true;
+  dom.authSubmit.textContent = 'Signing in…';
+  try {
+    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: dom.authUsername.value.trim(), password: dom.authPassword.value }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.detail || 'Sign-in failed. Please try again.');
+    dom.authPassword.value = '';
+    dom.authOverlay.hidden = true;
+    document.body.classList.remove('auth-open');
+    await syncBackendStatus();
+  } catch (error) {
+    dom.authError.textContent = error.message || 'Could not reach FIREBOX AI.';
+    dom.authError.hidden = false;
+  } finally {
+    dom.authSubmit.disabled = false;
+    dom.authSubmit.textContent = 'Sign in';
+  }
+}
+
 function attachEvents() {
   dom.menuButton.addEventListener('click', () => setSidebar(true));
   dom.sidebarScrim.addEventListener('click', () => setSidebar(false));
@@ -437,6 +489,7 @@ function attachEvents() {
       setSidebar(false);
     });
   });
+  dom.authForm.addEventListener('submit', submitSignIn);
   dom.newChatButton.addEventListener('click', createNewChat);
   dom.renameConversationButton?.addEventListener('click', renameCurrentConversation);
   dom.deleteConversationButton?.addEventListener('click', deleteCurrentConversation);
@@ -521,7 +574,7 @@ function init() {
   attachEvents();
   autoResize();
   dom.conversationTitle.textContent = state.activeConversation;
-  void syncBackendStatus();
+  void checkAuthAndStart();
 }
 
 document.addEventListener('DOMContentLoaded', init);
