@@ -86,7 +86,7 @@ async def protect_workspace(request, call_next):
         "/firebox-ai-icon.svg", "/manus-routes.json", "/public/firebox-ai-icon.svg", "/public/manus-routes.json",
         "/api/health", "/api/auth/login", "/api/auth/session", "/api/auth/logout",
     }
-    if request.url.path in public_paths or request.method == "OPTIONS":
+    if request.url.path.lower() in public_paths or request.method == "OPTIONS":
         return await call_next(request)
     expected_user = os.getenv("APP_USERNAME", "").strip()
     expected_password = os.getenv("APP_PASSWORD", "")
@@ -649,9 +649,11 @@ PUBLIC_FILES = {"index.html", "styles.css", "app.js", "chat.css", "chat.js", "fi
 
 @app.get("/{path:path}")
 def frontend(path: str = ""):
-    clean_path = path.strip("/")
+    clean_path = path.strip("/").lower()
     if not clean_path:
         return FileResponse(ROOT / "index.html")
+    if clean_path == "chat":
+        return FileResponse(ROOT / "chat.html")
     if clean_path in {"signed-out", "signed-out.html"}:
         return FileResponse(ROOT / "signed-out.html")
     if clean_path in PUBLIC_FILES:
