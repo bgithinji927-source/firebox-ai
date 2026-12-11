@@ -160,3 +160,6 @@ body { background: radial-gradient(circle at 50% -20%, #26343d 0, var(--bg) 52%)
 .auth-submit:disabled { cursor: wait; opacity: .65; }
 .auth-error { margin: 3px 0 0; color: #ff9389; font-size: 12px; line-height: 1.4; }
 @media (max-width: 480px) { .auth-modal { padding: 27px 22px; } }
+
+.logout-chat { border-color: #35414a !important; color: #d7dfe5; }
+.logout-chat:hover { border-color: #b9f46b !important; color: #b9f46b; }

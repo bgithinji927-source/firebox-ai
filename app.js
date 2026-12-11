@@ -64,6 +64,7 @@ function cacheDom() {
   dom.authPassword = document.querySelector('#authPassword');
   dom.authError = document.querySelector('#authError');
   dom.authSubmit = document.querySelector('#authSubmit');
+  dom.logoutButton = document.querySelector('#logoutButton');
 }
 
 function escapeHtml(value) {
@@ -426,6 +427,19 @@ async function saveSettings(patch) {
   } catch (error) { showToast(`Settings were not saved: ${error.message}`); }
 }
 
+async function signOut() {
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  } finally {
+    state.abortController?.abort();
+    dom.authPassword.value = '';
+    dom.authError.hidden = true;
+    dom.authOverlay.hidden = false;
+    document.body.classList.add('auth-open');
+    dom.authUsername.focus();
+  }
+}
+
 async function showSignIn() {
   dom.authOverlay.hidden = false;
   document.body.classList.add('auth-open');
@@ -490,6 +504,7 @@ function attachEvents() {
     });
   });
   dom.authForm.addEventListener('submit', submitSignIn);
+  dom.logoutButton.addEventListener('click', () => void signOut());
   dom.newChatButton.addEventListener('click', createNewChat);
   dom.renameConversationButton?.addEventListener('click', renameCurrentConversation);
   dom.deleteConversationButton?.addEventListener('click', deleteCurrentConversation);

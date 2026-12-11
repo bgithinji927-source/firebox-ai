@@ -318,7 +318,13 @@ const authUsername = $('#authUsername');
 const authPassword = $('#authPassword');
 const authError = $('#authError');
 const authSubmit = $('#authSubmit');
+const logoutChat = $('#logoutChat');
 async function showSignIn() { authOverlay.hidden = false; authUsername.focus(); }
+async function signOut() {
+  try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' } }); }
+  finally { authPassword.value = ''; authError.hidden = true; await showSignIn(); }
+}
+logoutChat.addEventListener('click', () => void signOut());
 async function checkAuth() {
   try {
     const response = await fetch('/api/auth/session', { credentials: 'same-origin', headers: { Accept: 'application/json' } });

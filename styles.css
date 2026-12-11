@@ -541,3 +541,6 @@ html, body { height: 100%; overflow: hidden; }
 .auth-submit:disabled { cursor: wait; opacity: .65; }
 .auth-error { margin: 3px 0 0; color: #b42318; font-size: 12px; line-height: 1.4; }
 @media (max-width: 480px) { .auth-modal { padding: 27px 22px; } }
+
+.logout-button { justify-self: start; margin-left: 7px; padding: 7px 10px; border: 1px solid #353535; border-radius: 8px; background: #111; color: #b8b8b8; cursor: pointer; font-size: 11px; font-weight: 650; }
+.logout-button:hover { border-color: #777; color: #fff; }
